@@ -1,0 +1,14 @@
+.git
+.github
+.idea
+build
+Waqt.jar
+webui-dist
+web/node_modules
+web/dist
+docs
+examples
+hard_tests
+screenshots
+tests
+tools

@@ -11,21 +11,27 @@ import java.util.concurrent.*;
 
 /**
  * The web IDE server: java -jar Waqt.jar --web
- * Uses only the JDK's built-in HTTP server, listens on 127.0.0.1 only, serves the React app that is packed inside the jar
+ * Uses only the JDK's built-in HTTP server, serves the React app that is packed inside the jar
  * (folder "webui") and a small JSON API. No internet and no library is needed.
  */
 public final class WebServer {
-    private final HttpServer server; private final ExecutorService pool, compilePool; private final Path webDir; private final int port;
+    private final HttpServer server; private final ExecutorService pool, compilePool; private final Path webDir; private final int port; private final boolean publicHost;
     private static final class TooLarge extends IOException { TooLarge() { super("request too large"); } }
 
-    public WebServer(int wantedPort, Path webDir) throws IOException {
+    public WebServer(int wantedPort, Path webDir) throws IOException { this(wantedPort, webDir, "127.0.0.1"); }
+
+    public WebServer(int wantedPort, Path webDir, String bindHost) throws IOException {
         this.webDir = webDir;
+        InetAddress bindAddress = InetAddress.getByName(bindHost);
+        publicHost = !bindAddress.isLoopbackAddress();
         HttpServer s = null; int p = wantedPort;
-        InetAddress lo = InetAddress.getLoopbackAddress();
-        if (wantedPort > 0) {
+        if (publicHost && wantedPort > 0) {
+            s = HttpServer.create(new InetSocketAddress(bindAddress, wantedPort), 0); p = wantedPort;
+        } else if (wantedPort > 0) {
+            InetAddress lo = InetAddress.getLoopbackAddress();
             for (int q = wantedPort; q < wantedPort + 30 && s == null; q++) { try { s = HttpServer.create(new InetSocketAddress(lo, q), 0); p = q; } catch (BindException e) { /* busy: try the next port */ } }
         }
-        if (s == null) { s = HttpServer.create(new InetSocketAddress(lo, 0), 0); p = s.getAddress().getPort(); }
+        if (s == null) { s = HttpServer.create(new InetSocketAddress(bindAddress, 0), 0); p = s.getAddress().getPort(); }
         server = s; port = p;
         // big stacks: the parse tree of a long program is deep
         // two pools: request handlers wait for compiles, so compiles must never need a handler thread (that deadlocked under load)
@@ -49,13 +55,21 @@ public final class WebServer {
     private static boolean on(Map<String, String> q, String k, boolean def) { String v = q.get(k); return v == null ? def : !(v.equals("0") || v.equals("false") || v.equals("off")); }
     private static int num(Map<String, String> q, String k, int def) { try { return Integer.parseInt(q.get(k)); } catch (Exception e) { return def; } }
 
-    private static boolean hostOk(HttpExchange ex) {
+    private boolean hostOk(HttpExchange ex) {
         String h = ex.getRequestHeaders().getFirst("Host"); if (h == null) return true;
-        String host = h.contains(":") && !h.startsWith("[") ? h.substring(0, h.lastIndexOf(':')) : h;
-        if (!(host.equals("127.0.0.1") || host.equals("localhost") || host.equals("[::1]"))) return false;
+        String host = h.toLowerCase(Locale.ROOT).trim();
+        if (!publicHost) {
+            host = host.contains(":") && !host.startsWith("[") ? host.substring(0, host.lastIndexOf(':')) : host;
+            if (!(host.equals("127.0.0.1") || host.equals("localhost") || host.equals("[::1]"))) return false;
+        }
         String o = ex.getRequestHeaders().getFirst("Origin");   // a page from another site must not be able to use this server
         if (o == null) return true;
-        try { String oh = new URI(o).getHost(); return oh != null && (oh.equals("127.0.0.1") || oh.equals("localhost") || oh.equals("[::1]")); } catch (Exception e) { return false; }
+        try {
+            URI origin = new URI(o); String oh = origin.getHost();
+            if (oh == null) return false;
+            if (!publicHost) return oh.equals("127.0.0.1") || oh.equals("localhost") || oh.equals("[::1]");
+            return host.startsWith("[") ? host.startsWith("[" + oh.toLowerCase(Locale.ROOT) + "]") : host.split(":", 2)[0].equals(oh.toLowerCase(Locale.ROOT));
+        } catch (Exception e) { return false; }
     }
 
     private static String body(HttpExchange ex) throws IOException {
@@ -157,21 +171,22 @@ public final class WebServer {
 
     public static void main(String[] args) throws Exception {
         System.setProperty("sun.net.httpserver.maxReqTime", "15");   // a client that stalls in the middle of a request is dropped after 15 s
-        int port = 8765; boolean browser = true; Path dir = null;
+        int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "8765")); boolean browser = true; Path dir = null; String bindHost = System.getenv().getOrDefault("WAQT_BIND_HOST", "127.0.0.1");
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "--port":
                     try { port = Integer.parseInt(args[++i]); if (port < 0 || port > 65535) throw new NumberFormatException(); }
                     catch (RuntimeException e) { System.err.println("--port needs a number between 0 and 65535 (for example --port 8765)"); System.exit(2); }
                     break;
+                case "--host": if (i + 1 >= args.length) { System.err.println("--host needs an address (for example 0.0.0.0)"); System.exit(2); } bindHost = args[++i]; break;
                 case "--no-browser": browser = false; break;
                 case "--web-dir": if (i + 1 >= args.length) { System.err.println("--web-dir needs a folder"); System.exit(2); } dir = Paths.get(args[++i]).toAbsolutePath(); break;
-                case "--help": case "-h": System.out.println("java -jar Waqt.jar --web [--port N] [--no-browser] [--web-dir folder]"); return;
+                case "--help": case "-h": System.out.println("java -jar Waqt.jar --web [--port N] [--host address] [--no-browser] [--web-dir folder]"); return;
                 default: System.err.println("Unknown option: " + args[i] + "   (try: java -jar Waqt.jar --web [--port N] [--no-browser])"); System.exit(2);
             }
         }
         if (dir == null && !hasUi()) { System.err.println("The web IDE files are not inside this jar. Build them first (see web/README.md) or pass --web-dir <folder>."); System.exit(2); }
-        WebServer ws = new WebServer(port, dir);
+        WebServer ws = new WebServer(port, dir, bindHost);
         ws.start();
         String url = "http://127.0.0.1:" + ws.port() + "/";
         System.out.println("Waqt IDE is running at " + url);

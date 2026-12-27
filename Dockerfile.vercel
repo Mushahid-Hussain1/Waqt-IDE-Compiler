@@ -1,0 +1,16 @@
+FROM node:22-bookworm AS build
+RUN apt-get update && apt-get install -y --no-install-recommends openjdk-17-jdk-headless && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
+COPY web/package.json web/package-lock.json ./web/
+RUN npm ci --prefix web
+COPY src ./src
+COPY web ./web
+RUN npm run build --prefix web
+RUN mkdir -p build/classes/webui && javac --release 17 -encoding UTF-8 -d build/classes $(find src -name '*.java') && cp -R web/dist/. build/classes/webui/ && printf 'Main-Class: waqt.Main\n' > build/manifest.txt && jar cfm /build/Waqt.jar build/manifest.txt -C build/classes .
+
+FROM eclipse-temurin:17-jre-jammy
+WORKDIR /app
+COPY --from=build /build/Waqt.jar /app/Waqt.jar
+ENV PORT=80
+EXPOSE 80
+CMD ["sh", "-c", "exec java -Xms128m -Xmx1024m -XX:ActiveProcessorCount=2 -jar /app/Waqt.jar --web --host 0.0.0.0 --port ${PORT:-80} --no-browser"]

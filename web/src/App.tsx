@@ -359,7 +359,7 @@ function HelpDialog({ onClose, meta }: { onClose(): void; meta: Meta | null }) {
     <div className="scrim" onMouseDown={onClose}>
       <div className="palette" style={{ padding: 22, width: 'min(640px, 94vw)' }} onMouseDown={e => e.stopPropagation()} role="dialog" aria-label="About Waqt">
         <h2 className="v-title" style={{ fontSize: 18 }}>Waqt IDE <span className="muted" style={{ fontWeight: 500, fontSize: 12 }}>{meta?.version}</span></h2>
-        <p className="v-lead">A compiler for a small timetable language, written in Java. The editor and every view run in your browser, but all parsing, checking and execution happen in the Java compiler on this computer. Nothing is sent over the internet.</p>
+        <p className="v-lead">A Java compiler for a small timetable language, with a browser IDE that makes each compilation stage visible. When you run a program, its source is sent to this instance's Java compiler; the hosted demo processes it on its server.</p>
         <div className="tablebox"><table className="t"><tbody>{rows.map(([a, b]) => <tr key={a}><td style={{ width: 190 }}><span className="kbd">{a}</span></td><td>{b}</td></tr>)}</tbody></table></div>
         <div style={{ textAlign: 'right', marginTop: 14 }}><button className="btn primary" onClick={onClose}>Close</button></div>
       </div>

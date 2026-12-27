@@ -2,14 +2,18 @@ WAQT - Timetable Language Compiler (Java + React IDE)
 CSC-402 Compiler Construction, Sukkur IBA University, BS CS Semester V, Fall 2026
 Group "Waqt Compilers": Totaram (Team Lead), Darpan, Mushahid Hussain
 
+WAQT is an interactive Java compiler for a small timetable language, paired with a React, TypeScript and Monaco browser IDE. Compiler fundamentals are useful for understanding how AI and machine-learning systems turn structured input into executable behavior. WAQT makes that transformation concrete: inspect tokens, LL(1) parser decisions, syntax and semantic checks, intermediate code, optimization, generated stack instructions and virtual-machine execution in one place.
+
+The hosted demo sends programs you run to its Java compiler service. The local run commands below keep compilation on your own machine.
+
 KAISE CHALAYEIN (demo ke din yehi karna hai)
 --------------------------------------------
 1. Java 17 ya nayi version honi chahiye (terminal me:  java -version).
 2. Windows:  run.bat par double-click.      Linux / Mac:  ./run.sh
    Ek console window khulegi aur browser me IDE khud khul jayegi (http://127.0.0.1:8765/).
    Console window band mat karna: wahi Java compiler chala rahi hai. Band karo = IDE band.
-3. Internet ki zaroorat NAHI. Editor (Monaco), React, fonts - sab Waqt.jar ke andar hain.
-   Server sirf 127.0.0.1 par sunta hai: network par koi aur is IDE ko nahi dekh sakta.
+3. Local run ke liye internet ki zaroorat NAHI. Editor (Monaco), React, fonts - sab Waqt.jar ke andar hain.
+   By default server sirf 127.0.0.1 par sunta hai: network par koi aur is IDE ko nahi dekh sakta.
 4. Agar browser khud na khule: address bar me http://127.0.0.1:8765/ likh do.
    Agar 8765 busy ho to Waqt agla free port le leta hai aur console me address likh deta hai.
 5. Purani Swing window chahiye (browser ke bina):  run_swing.bat / ./run_swing.sh
@@ -18,6 +22,7 @@ KAISE CHALAYEIN (demo ke din yehi karna hai)
      java -jar Waqt.jar examples/week.waqt     -> file chalata hai, errors/output print karta hai
      java -jar Waqt.jar --web --port 9000      -> IDE doosre port par
      java -jar Waqt.jar --web --no-browser     -> browser khole bina server
+     java -jar Waqt.jar --web --host 0.0.0.0   -> public/container interface par server
 
 KYA HAI ANDAR
 -------------
